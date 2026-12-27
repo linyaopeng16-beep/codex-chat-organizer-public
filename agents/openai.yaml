@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex 对话分类与排序"
+  short_description: "本机对话自动归类、最新优先，支持 Windows 归档后清理空分组"
+  default_prompt: "用 $codex-chat-organizer 检查本机未归档对话，按已授权的范围整理标题和分组，保留项目归属与置顶。"
