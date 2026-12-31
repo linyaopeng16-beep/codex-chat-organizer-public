@@ -19,7 +19,7 @@ sys.path.insert(0, str(HERE))
 import sections
 from plan import check
 
-VERSION = "4.5.0"
+VERSION = "4.5.1"
 HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
 CLI = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "Programs/OpenAI/Codex/bin/codex.exe"
 PS = Path.home() / ".cache/codex-runtimes/codex-primary-runtime/dependencies/native/powershell/pwsh.exe"
@@ -119,13 +119,17 @@ def daily_index():
              AND attached_thread_parent_id IS NULL AND agent_role IS NULL
              AND (thread_source='user' OR thread_source IS NULL)
              ORDER BY created_at DESC,id"""):
-            if not sections.in_project(ui, tid, sections.ALL_LOCAL):
-                continue
             raw = ui.execute("""SELECT json_extract(value, ?) FROM settings
                         WHERE scope='global' AND key='thread-project-assignments'""",
                              ('$."' + tid + '"',)).fetchone()
             project = json.loads(raw[0] or "{}").get("projectId") if raw else None
             text = (name or title or "").strip()
+            if not sections.in_project(ui, tid, sections.ALL_LOCAL):
+                # Retain only classified legacy members for full validation by preview().
+                # They can never enter proposals() as unclassified rename candidates.
+                if (not PREFIX.match(text) or pin or type(pos) is not int
+                        or not sections.missing_member_host(ui, db, tid, project, sid)):
+                    continue
             items[tid] = (text, project, created, sid, pin, pos)
     return items
 

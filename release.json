@@ -1,27 +1,27 @@
 {
   "release": {
-    "version": "4.5.0",
+    "version": "4.5.1",
     "revision": 1,
     "repository": 1513616138,
     "channel": "stable",
     "files": {
-      "SKILL.md": "30c719e9acf7fc348f640731e9b753e4c0508ec772016c57e4c85388de25e30c",
-      "README.md": "7bd865699cdae93377761f5b29c0d9c8ed96fe72b4d07b84b5f852006d1cf7db",
+      "SKILL.md": "7502c087472421e13c69d921d628b32754ffe317671b7b23708049abb40d7958",
+      "README.md": "871ca7e821545806953b0dfc76eb6d8f3c29a428ccbf794480f90ac6b675b48c",
       "agents/openai.yaml": "576cad31159442fa7741de789061b138566ca5c260f3a8f621f34906a2fe1215",
       "references/categories.md": "67ef28bcd54f11d993c8468181e695cc873a179eaf32082a7eb3b972423aab98",
       "references/sidebar.md": "0041f1d268234f9b043688373a5f538b81e746290e842c10a6e1c19fc68d44ab",
       "scripts/plan.py": "773e4b56348b2e387c5545ff141fd0a1f65fe81fea36957bcf670e7d6e1ceb0f",
-      "scripts/sections.py": "1851e9d7f1832ca73c951ed572c6ef31e52514dfff043ffd494aa9c733226f06",
-      "scripts/watch_archive.py": "4a9ec99ab1fe81a726c7d884c311cb308038df5bf7090e5c4a3c06007b61b5a9",
+      "scripts/sections.py": "9a4801fdc8f54cdcd0e0f95f925c71c4a0ea6f1b32345bc6b9fed7b604933ff1",
+      "scripts/watch_archive.py": "9741522b43f2abef313c96c4825b7a01792aa1f2939b928a817a7a6b876f646b",
       "scripts/remove_empty_section.ps1": "a4c618733db77c971b17bcc47e71d5c9bbd67130f9ff3abc15f0e796e79856ea",
       "scripts/migration.py": "692dae747073ea0524e73cdb033da5329c7a57f9ed0dd38206f833aa3b4917b1",
       "scripts/desktop.py": "447faaadb9a3d2532017781717031df982faa2dd57ead0ce4c52b8bf47eee752",
       "scripts/update.py": "e8de27087b61da6487a49f758da0e0ae25115c74a3961bbd7436db6d914967fb",
       "scripts/sign_release.py": "6738b8f6f8c765a2e8849e74eb7f012231e83ff1796e514ef2f63336b48d6104",
-      "INSTALL.md": "c8b71a177ae3a1a24f269c9815f37a4487dce213775dde4f49d6fc099dd21e0e",
+      "INSTALL.md": "21bae2681ff13b923621bed75c867fdecb17c5c33d3bfb495c1ff8bf262b7b34",
       "Install.cmd": "98c8c34d706bd8bb78f350ecaea0a0489ec89674a6d7f6dd8fd65b1f49786f1f",
-      "install.py": "4270ededb9d0c64e85b6e2de0ac36628e9d87794c6ebecc3093cabaf99151dfb"
+      "install.py": "6a633abdae2d0286c1eb8b056778e7237aa69896b847d6cb05703787bcfd3e13"
     }
   },
-  "signature": "pl8+TdDn5yF6KM2GpLY9UICkj7wjHM7Da8y3Vxf52xa7H31HRZ5P9v3F2bKx+hzmDJthN85i2MKu9HtFPt1RvJwakFguNMglr6TDyj0h2nndx4Uv/3apLmW86Q7v39B5yIrhyUtARZTAZUumMyZMqpsye7f90+Ba6VyZ5DeB9sTSpYuzfuJmypfVsMO2gBfMkadGNvx5XYiMdpndyfM2Old2knLG81MG+3z3gDYY3xElwP7AtLptx7MHQVG8aQYZA00noAaX+vk7X0pDbWEK18ZMx/MXDZg4upe3du1CxCwy5urhYqT2RGFRWTVEt8LHP2h6xJIWoCJyBc+0zKwmOI4cq1nkyJah8FK8v1s8zpXevslafKc1eo65BRvDpS6GrA2etAjbENBcYxrSXjJJPAlF2F+ISsJRcCGsFs5V5k/gb5fTlHpqrgm3I9V36ZXeFtQ5bdnlcsse07vWOgrWzVHKslwgSDU4/N6VAfWn0Bz4oOJRNwbuKxApMfPLInS7"
+  "signature": "oCVglYrro4SMloBwGNmg88KnLHrR3MdtiS8bX8RyyejIXW6ZTO+PaqBFy/9Sz63VEeSsH5oqJzqSKduA7skMOjOvkgUvMct9q6RbLtY6m/JoEyKyZyrBWKcDtHrQ/Oh53XZHjPZnP7oPbWcjVmh0JnoAk7gPW5Y8oqHoTHgPYhPamlYZcIIz6NEw6pQdNyp7TuAycvX5fFg4ZfQxoUkyq7FtU1YheezhCfxP+1VLAbqk0fAkK4XBom9Qt3SCXFtXbzdaUcgpQS5G/UPlnxlR9cRm8UEwfdA0HIH2BpAAmSmEI3ufI5BPzIi2ieyfkGmo29wEGh4cg1ayS3SR4dyMG1+J3F80a1gmax9XO5MXnhWD+eQcZQPE6A6s8YO/qOLtArdxyiaGwSwR6B7C456zwvFH1woXKbxgLLkHpG1XUNTvNEdvX81eXCQOZHu6SHUqs9tzoo6vkv3qAZvNaXdQ18h+NhECqRmlTQ9kSwc4xnjPtU1dIinxYc46ssd8OGWO"
 }

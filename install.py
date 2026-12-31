@@ -19,7 +19,7 @@ from types import ModuleType
 from urllib.parse import quote, urlencode
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "4.5.0"
+VERSION = "4.5.1"
 REVISION = 1
 NAME = "codex-chat-organizer"
 TASK = "每日整理本机 Codex 新对话"

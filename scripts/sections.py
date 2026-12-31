@@ -43,6 +43,47 @@ def in_project(ui, tid, project):
             and local_project(actual) and (actual == project or project == ALL_LOCAL))
 
 
+def missing_member_host(ui, state, tid, expected, sid):
+    """Only an absent host key on a local, already grouped member is eligible."""
+    if not sid or not local_project(expected):
+        return False
+    path = '$."' + tid + '"'
+    fields = ui.execute("""
+        SELECT key, json_type(value), json_type(value, ?), json_extract(value, ?)
+        FROM settings WHERE scope='global'
+        AND key IN ('thread-project-assignments','thread-project-membership-host-ids')
+    """, (path, path)).fetchall()
+    values = {key: (root, kind, raw) for key, root, kind, raw in fields}
+    if len(fields) != 2 or values.get("thread-project-membership-host-ids") != ("object", None, None):
+        return False
+    assignment = values.get("thread-project-assignments")
+    if not assignment or assignment[:2] != ("object", "object"):
+        return False
+    item = json.loads(assignment[2])
+    if item.get("projectKind") != "local" or item.get("projectId") != expected:
+        return False
+    if ui.execute("""SELECT 1 FROM settings s, json_each(s.value) j
+                     WHERE s.scope='global' AND s.key='projectless-thread-ids'
+                     AND j.value=? LIMIT 1""", (tid,)).fetchone():
+        return False
+    native = state.execute("""SELECT project_id FROM threads WHERE id=? AND archived=0
+                              AND thread_section_id=? AND is_pinned=0""", (tid, sid)).fetchone()
+    return bool(native and native[0] in (None, expected))
+
+
+def check_member_keys(ui, scope, groups, sid, tid, keys):
+    """Require one visible local reference and unambiguous desktop aliases."""
+    for key in keys:
+        bindings = ui.execute("""SELECT a.value FROM settings s, json_each(s.value) a
+            WHERE s.scope=? AND s.key='client-thread-bindings-v1' AND a.key=?""",
+                              (scope, key)).fetchall()
+        check(bindings == ([] if key == tid else [(tid,)]), "对话别名不唯一")
+    refs = {"codex:thread:local:" + key for key in keys}
+    owners = [(g.get("hostSectionIds") or {}).get("local")
+              for g in groups for item in g["itemKeys"] if item in refs]
+    check(owners == [sid], "无法唯一确认旧成员的分组")
+
+
 def archived_reference(ui, state, scope, project, host, item):
     """Only a positively identified, local archived chat can be skipped."""
     prefix = "codex:thread:local:"
@@ -66,7 +107,7 @@ def archived_reference(ui, state, scope, project, host, item):
     """, (tid, host)).fetchone()) and in_project(ui, tid, project)
 
 
-def snapshot(ui, state, project, rows, projects=None):
+def snapshot(ui, state, project, rows, projects=None, frozen=None):
     profiles = ui.execute("""
         SELECT s.scope, j.value FROM settings s, json_each(s.value) j
         WHERE s.key='sidebar-custom-sections-v3'
@@ -91,7 +132,7 @@ def snapshot(ui, state, project, rows, projects=None):
     members, free = {}, set()
     for tid in rows:
         expected = projects[tid] if project == ALL_LOCAL else project
-        check(in_project(ui, tid, expected), "项目归属或无项目标记尚未核实")
+        confirmed = in_project(ui, tid, expected)
         row = state.execute("""
             SELECT thread_section_id, is_pinned, section_position
             FROM threads WHERE id=? AND archived=0
@@ -102,15 +143,32 @@ def snapshot(ui, state, project, rows, projects=None):
             SELECT a.key FROM settings s, json_each(s.value) a
             WHERE s.scope=? AND s.key='client-thread-bindings-v1' AND a.value=?
         """, (scope, tid))]
-        if pin or any(k in p for p in pins for k in keys):
+        pinned = pin or local.get(sid) == "Pinned" or any(k in p for p in pins for k in keys)
+        if not confirmed:
+            check(frozen is not None and project == ALL_LOCAL and not pinned and type(pos) is int
+                  and missing_member_host(ui, state, tid, expected, sid),
+                  "项目归属或无项目标记尚未核实")
+            frozen.add(sid)
+        if pinned:
             continue
         for k in keys:
-            aliases["codex:thread:local:" + k] = tid
+            key = "codex:thread:local:" + k
+            check(key not in aliases, "对话别名冲突")
+            aliases[key] = tid
         if sid is None:
             if not any(k in raw for k in keys):
                 free.add(tid)
         elif isinstance(pos, int):
             members.setdefault(sid, []).append((pos, tid))
+    if frozen:
+        by_thread = {}
+        for key, tid in aliases.items():
+            by_thread.setdefault(tid, []).append(key.removeprefix("codex:thread:local:"))
+        for sid in frozen:
+            group = members[sid]
+            check(len({pos for pos, _ in group}) == len(group), "受保护组的成员位置不唯一")
+            for _, tid in group:
+                check_member_keys(ui, scope, groups, sid, tid, by_thread[tid])
     return groups, data["sectionOrder"], local, members, free, aliases, scope
 
 
@@ -156,13 +214,13 @@ def managed_sections(path, project, groups, local, state, is_archived):
     return effective, empty, receipts
 
 
-def latest_first(actual, verified, rows, focus):
+def latest_first(actual, verified, rows, focus, protected=()):
     slots = [sid for sid in actual if verified.get(sid)]
     pairs = [(sid, tid) for sid in slots for tid in verified[sid]]
     if not pairs:
         return None, []
     sid, tid = max(pairs, key=lambda pair: rows[pair[1]][1])
-    if focus and tid != focus:
+    if sid in protected or (focus and tid != focus):
         return None, []
     current = verified[sid]
     if current[0] != tid:
@@ -211,10 +269,12 @@ def preview(request, registry=None, record=False, *, all_local=False, cleanup_on
     projects = {r["id"]: r["projectId"] for r in request["rows"]} if all_local else None
     check(not record or (registry and fresh), "登记需要本轮新建分组的标识")
     effective, empty, receipts = {}, set(), {}
+    frozen = set()
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     with closing(connect(home / ".codex-global-state.sqlite")) as ui, \
             closing(connect(home / "state_5.sqlite")) as state:
-        groups, order, local, members, free, aliases, scope = snapshot(ui, state, project, rows, projects)
+        groups, order, local, members, free, aliases, scope = snapshot(
+            ui, state, project, rows, projects, frozen if all_local and registry else None)
         # Never use an incomplete list to reorder a mixed-project section.
         incomplete = {sid for sid, count in state.execute("""
             SELECT thread_section_id, count(*) FROM threads
@@ -224,6 +284,10 @@ def preview(request, registry=None, record=False, *, all_local=False, cleanup_on
             def is_archived(host, item):
                 return item not in aliases and archived_reference(ui, state, scope, project, host, item)
             effective, empty, receipts = managed_sections(registry, project, groups, local, state, is_archived)
+    # A degraded snapshot never authorizes section creation, registration or cleanup.
+    if frozen:
+        check(not fresh and not record, "存在受保护的旧记录，暂停新组登记")
+    held = {}
     focus, lead = request.get("focus"), request.get("lead")
     if registry:
         lead = None
@@ -247,12 +311,22 @@ def preview(request, registry=None, record=False, *, all_local=False, cleanup_on
                 blocked.append(tag)
                 continue
             sid = g["id"]
+            if key in frozen:
+                # The normal checks above must still prove both IDs and the entire member order.
+                check(sid in effective and current, "旧记录所在分组未经登记")
+                held[sid] = current
+                if add:
+                    blocked.append(tag)
+                continue
             ids.append(sid)
             verified[sid] = current
         elif tag in local.values():
             blocked.append(tag)
             continue
         if not add:
+            continue
+        if frozen and sid is None:
+            blocked.append(tag)
             continue
         def rank(t):
             return t != lead, -rows[t][1], t
@@ -262,6 +336,7 @@ def preview(request, registry=None, record=False, *, all_local=False, cleanup_on
             wanted.insert(index, tid)
         result.append(dict(name=tag, sectionId=sid, add=sorted(add, key=rank),
                            current=current, desired=wanted))
+    check(len(held) == len(frozen), "无法核实旧成员所在分组的完整性")
     actual = [s[7:] for s in order if s.startswith("custom:")]
     if registry:
         check(len(set(actual)) == len(actual) == len(groups)
@@ -285,7 +360,7 @@ def preview(request, registry=None, record=False, *, all_local=False, cleanup_on
         if all_local:
             # Pinned and already grouped conversations also protect a same-name empty group.
             pending.update(tag for tag, _ in rows.values())
-        cleanup = [g["id"] for g in groups if g["id"] in empty
+        cleanup = [g["id"] for g in groups if not frozen and g["id"] in empty
                    and g["id"] != fresh and g["name"] not in pending]
         if cleanup_only:
             # Same-name pending chats still protect their own group.
@@ -293,7 +368,8 @@ def preview(request, registry=None, record=False, *, all_local=False, cleanup_on
         promote, reorder = None, []
         # Cleanup requires separate permission. It must not block ordering.
         if not result and not fresh:
-            promote, reorder = latest_first(actual, verified, rows, focus)
+            # A healthy group may move ahead of a held one. Never promote a held member or group.
+            promote, reorder = latest_first(actual, {**verified, **held}, rows, focus, held)
         return dict(groups=result, verified=verified, blocked=blocked, reorder=reorder,
                     promote=promote, cleanup=cleanup if not result else [])
     reorder = ids if arrange and len(ids) == len(groups) and set(actual) == set(ids) and actual != ids else []
